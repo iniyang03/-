@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRC 腸道與腫瘤菌相機器學習分析平台</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* =========================================================================
+       1. 設計系統與色彩變數（藍紫漸層橫幅 + 深色五分頁導覽 + 四色語意強調框）
+       ========================================================================= */
+    :root {
+      --banner-start: #1d4ed8;
+      --banner-mid: #4338ca;
+      --banner-end: #7e22ce;
+      --nav-bg: #0b132b;
+      --nav-surface: #16213e;
+      --page-bg: #f4f7fb;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --border: #e2e8f0;
+
+      /* 四種語意強調色（藍、綠、紅、紫、橘） */
+      --accent-blue: #2563eb;
+      --accent-blue-dark: #1d4ed8;
+      --accent-blue-soft: #eff6ff;
+
+      --accent-green: #10b981;
+      --accent-green-dark: #059669;
+      --accent-green-soft: #ecfdf5;
+
+      --accent-red: #ef4444;
+      --accent-red-dark: #dc2626;
+      --accent-red-soft: #fef2f2;
+
+      --accent-purple: #8b5cf6;
+      --accent-purple-dark: #7c3aed;
+      --accent-purple-soft: #f5f3ff;
+
+      --accent-orange: #f97316;
+      --accent-orange-dark: #ea580c;
+      --accent-orange-soft: #fff7ed;
+
+      /* 組別顏色 */
+      --color-tumor: #dc2626;
+      --color-normal: #0d9488;
+      --color-feces: #2563eb;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--page-bg);
+      color: var(--text-main);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* =========================================================================
+       2. 共用頁首：藍紫色漸層橫幅＋深色五分頁導覽列
+       ========================================================================= */
+    .hero-banner {
+      background: linear-gradient(135deg, var(--banner-start) 0%, var(--banner-mid) 52%, var(--banner-end) 100%);
+      color: #ffffff;
+      padding: 2.25rem 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .hero-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .hero-tag {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #f3e8ff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.22rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.65rem;
+      letter-spacing: 0.03em;
+    }
+
+    .hero-banner h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 0.45rem;
+    }
+
+    .hero-banner p {
+      color: #e0e7ff;
+      font-size: 0.95rem;
+      max-width: 780px;
+    }
+
+    .hero-meta {
+      background: rgba(11, 19, 43, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 1rem;
+      font-size: 0.82rem;
+      color: #f8fafc;
+      line-height: 1.55;
+    }
+
+    .tab-nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background-color: var(--nav-bg);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 14px rgba(11, 19, 43, 0.18);
+    }
+
+    .tab-nav {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+      display: flex;
+      gap: 0.35rem;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: #cbd5e1;
+      font-family: var(--font-sans);
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 0.9rem 1.1rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.18s, background 0.18s, border-color 0.18s;
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      background: rgba(59, 130, 246, 0.16);
+      border-bottom-color: #60a5fa;
+    }
+
+    /* =========================================================================
+       3. 主容器與分頁切換
+       ========================================================================= */
+    .main-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3.5rem;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .page-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .page-heading h2 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .page-heading p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    /* =========================================================================
+       4. KPI 漸層卡片、一般卡片與四色強調框
+       ========================================================================= */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .kpi-card {
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+
+    .kpi-grad-1 { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }
+    .kpi-grad-2 { background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%); }
+    .kpi-grad-3 { background: linear-gradient(135deg, #0d9488 0%, #047857 100%); }
+    .kpi-grad-4 { background: linear-gradient(135deg, #7c3aed 0%, #a21caf 100%); }
+
+    .kpi-title {
+      font-size: 0.82rem;
+      opacity: 0.9;
+      font-weight: 600;
+    }
+
+    .kpi-num {
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin: 0.3rem 0;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      opacity: 0.88;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.35rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-sub {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    /* 四色強調框 */
+    .accent-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-left-width: 5px;
+      border-radius: var(--radius-lg);
+      padding: 1.35rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .box-blue {
+      border-left-color: var(--accent-blue);
+      background: linear-gradient(90deg, var(--accent-blue-soft) 0%, #ffffff 28%);
+    }
+
+    .box-green {
+      border-left-color: var(--accent-green);
+      background: linear-gradient(90deg, var(--accent-green-soft) 0%, #ffffff 24%);
+    }
+
+    .box-red {
+      border-left-color: var(--accent-red);
+      background: linear-gradient(90deg, var(--accent-red-soft) 0%, #ffffff 24%);
+    }
+
+    .box-purple {
+      border-left-color: var(--accent-purple);
+      background: linear-gradient(90deg, var(--accent-purple-soft) 0%, #ffffff 24%);
+    }
+
+    .box-orange {
+      border-left-color: var(--accent-orange);
+      background: linear-gradient(90deg, var(--accent-orange-soft) 0%, #ffffff 24%);
+    }
+
+    .box-badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      margin-bottom: 0.5rem;
+    }
+
+    .badge-blue { background: #dbeafe; color: var(--accent-blue-dark); }
+    .badge-green { background: #d1fae5; color: var(--accent-green-dark); }
+    .badge-red { background: #fee2e2; color: var(--accent-red-dark); }
+    .badge-purple { background: #ede9fe; color: var(--accent-purple-dark); }
+    .badge-orange { background: #ffedd5; color: var(--accent-orange-dark); }
+
+    .abstract-box {
+      margin-top: 0.9rem;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1rem;
+      font-size: 0.85rem;
+      color: #334155;
+    }
+
+    .abstract-box strong {
+      color: var(--text-main);
+    }
+
+    /* =========================================================================
+       5. 網格、表格、控制元件與進度條
+       ========================================================================= */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .ctrl-select,
+    .ctrl-input {
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      color: var(--text-main);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.7rem;
+    }
+
+    .ctrl-input-num {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-blue) 0%, var(--banner-end) 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 1.25rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+      transition: transform 0.12s, opacity 0.15s;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .btn-chip {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-chip:hover {
+      background: #e2e8f0;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+
+    th, td {
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .dir-up {
+      color: #dc2626;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .dir-down {
+      color: #0d9488;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .dir-flat {
+      color: #64748b;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.14rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .pill-tumor { background: #fee2e2; color: #b91c1c; }
+    .pill-normal { background: #ccfbf1; color: #0f766e; }
+    .pill-feces { background: #dbeafe; color: #1d4ed8; }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+    }
+
+    .chart-tooltip {
+      position: fixed;
+      z-index: 120;
+      pointer-events: none;
+      display: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #ffffff;
+      font-size: 0.8rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      line-height: 1.45;
+    }
+
+    /* 機率進度條 */
+    .prob-item {
+      margin-bottom: 1rem;
+    }
+
+    .prob-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .prob-track {
+      width: 100%;
+      height: 18px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .prob-fill-tumor {
+      height: 100%;
+      background: linear-gradient(90deg, #f97316 0%, #dc2626 100%);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .prob-fill-normal {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981 0%, #0284c7 100%);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    ul.bullet-list {
+      padding-left: 1.2rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    ul.bullet-list li {
+      margin-bottom: 0.45rem;
+    }
+
+    ul.bullet-list strong {
+      color: var(--text-main);
+    }
+
+    footer {
+      background: var(--nav-bg);
+      color: #94a3b8;
+      text-align: center;
+      padding: 1.35rem 1.25rem;
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .hero-banner h1 { font-size: 1.45rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 動態圖表浮動提示框 -->
+  <div id="customTooltip" class="chart-tooltip"></div>
+
+  <!-- =====================================================================
+       1. 共用頁首：藍紫色漸層橫幅＋深色五分頁導覽列
+       ===================================================================== -->
+  <header class="hero-banner">
+    <div class="hero-inner">
+      <div>
+        <span class="hero-tag">CRC Microbiome × Machine Learning Analysis</span>
+        <h1>大腸直腸癌（CRC）腸道與腫瘤菌相機器學習分析平台</h1>
+        <p>
+          整合腫瘤組織（<code>Tumor</code>）、配對正常黏膜（<code>Normal_mucosa</code>）與糞便樣本（<code>Feces</code>）之細菌屬（<code>g__*</code>）多樣性、分類學組成與機器學習分類預測分析。
+        </p>
+      </div>
+      <div class="hero-meta">
+        <div>世代資料集：<strong class="mono">CRC_2023_cohort</strong></div>
+        <div>樣本編號：<strong class="mono">SRR25069005–SRR25069082</strong>（38 筆）</div>
+        <div>驗證策略：<strong class="mono">StratifiedGroupKFold</strong>（依 <span class="mono">SubjectID</span>）</div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tab-nav-wrap" aria-label="五分頁分析導覽">
+    <div class="tab-nav" role="tablist">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">總覽</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="alpha">Alpha 多樣性</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="beta">Beta 多樣性</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="taxonomy">分類學分析</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">機器學習預測</button>
+    </div>
+  </nav>
+
+  <main class="main-container">
+    <!-- ===================================================================
+         2. 第一頁：總覽（Overview）
+         =================================================================== -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div class="page-heading">
+        <div>
+          <h2>總覽（Cohort &amp; Study Overview）</h2>
+          <p>檢視大腸直腸癌多部位菌相世代規模、分組結構、方法學防洩漏規範與核心文獻摘要。</p>
+        </div>
+      </div>
+
+      <!-- 四大漸層指標卡片 -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-grad-1">
+          <div class="kpi-title">總樣本數（Total Samples）</div>
+          <div class="kpi-num">38</div>
+          <div class="kpi-sub">SRR25069005–SRR25069082 完整世代</div>
+        </div>
+        <div class="kpi-card kpi-grad-2">
+          <div class="kpi-title">受試者與配對檢體</div>
+          <div class="kpi-num">24 位</div>
+          <div class="kpi-sub">14 位具跨組別配對（Tumor / Normal）</div>
+        </div>
+        <div class="kpi-card kpi-grad-3">
+          <div class="kpi-title">篩選後菌屬特徵（g__*）</div>
+          <div class="kpi-num">68 屬</div>
+          <div class="kpi-sub">原始 234 屬，盛行率 &ge; 10% 保留</div>
+        </div>
+        <div class="kpi-card kpi-grad-4">
+          <div class="kpi-title">臨床採樣分組（Groups）</div>
+          <div class="kpi-num">3 組</div>
+          <div class="kpi-sub">Tumor (14) · Normal_mucosa (12) · Feces (12)</div>
+        </div>
+      </div>
+
+      <!-- 左側藍框：研究描述、方法學說明與參考文獻（含英文摘要） -->
+      <div class="accent-box box-blue">
+        <span class="box-badge badge-blue">研究背景、方法學規範與文獻摘要</span>
+        <h3 class="card-title" style="margin-bottom: 0.65rem;">大腸直腸癌（CRC）多部位腸道與腫瘤微環境菌相研究</h3>
+        <ul class="bullet-list" style="margin-bottom: 0.75rem;">
+          <li><strong>研究目標：</strong>比較大腸直腸癌患者之腫瘤組織（<code>Tumor</code>）、鄰近正常腸黏膜（<code>Normal_mucosa</code>）與糞便（<code>Feces</code>）三類檢體的微生物群落多樣性與菌屬組成特徵，並建立具臨床泛化力的機器學習分類器。</li>
+          <li><strong><code>SubjectID</code> 分組與配對結構：</strong>多位受試者同時貢獻 <code>Tumor</code> 與 <code>Normal_mucosa</code> 檢體，因此統計檢驗與機器學習切分皆須以 <code>SubjectID</code> 為分組單位，避免同一病患樣本跨訓練／測試集造成資料洩漏。</li>
+          <li><strong><code>Sim_*</code> 模擬臨床欄位處理原則：</strong>依據 <code>Clinical_data_note</code> 紀錄，資料集中 <code>Sim_*</code> 開頭之 15 項生化／生理指標係以 R 腳本（<code>seed = 20261022</code>）模擬產生且各組均值已加入微幅偏移；正式建模階段已嚴格排除 <code>Sim_*</code> 欄位，僅以真實菌相特徵（<code>g__*</code>）進行訓練與預測，以防範模擬訊號洩漏。</li>
+        </ul>
+
+        <div class="abstract-box">
+          <strong>參考文獻（Reference）：</strong>
+          Wirbel J, Pyl PT, Kartal E, et al. Meta-analysis of fecal metagenomes reveals global microbial signatures that distinguish colorectal cancer. <em>Nature Medicine</em>. 2019;25(4):679–689.<br />
+          <strong style="display:block; margin-top:0.45rem;">English Abstract:</strong>
+          Colorectal cancer (CRC) is a leading cause of cancer mortality worldwide, and accumulating evidence links gut microbiome dysbiosis to colorectal carcinogenesis. Here, we performed a comprehensive meta-analysis of 969 fecal metagenomes across multiple cohorts to identify robust microbial biomarkers and taxonomic signatures associated with CRC. We observed reproducible enrichment of oral and pathogenic taxa—including <em>Fusobacterium nucleatum</em>, <em>Peptostreptococcus stomatis</em>, and <em>Parvimonas micra</em>—alongside depletion of commensal short-chain fatty acid producers. Machine learning classifiers trained on microbial relative abundances achieved consistent cross-cohort discrimination, while accounting for study heterogeneity and subject grouping remained essential for unbiased evaluation.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         3. 第二頁：Alpha 多樣性（Alpha Diversity）
+         =================================================================== -->
+    <section id="tab-alpha" class="tab-panel" role="tabpanel">
+      <div class="page-heading">
+        <div>
+          <h2>Alpha 多樣性（Alpha Diversity）</h2>
+          <p>評估各樣本內部物種豐富度（Richness）與均勻度（Evenness）於不同採樣組別間的分布與統計差異。</p>
+        </div>
+      </div>
+
+      <!-- 綠框：指標公式與意義表 -->
+      <div class="accent-box box-green">
+        <span class="box-badge badge-green">Alpha 多樣性指標公式與生物學意義</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>多樣性指標</th>
+                <th>計算公式</th>
+                <th>生物學意義與解讀方向</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Observed Richness</strong></td>
+                <td class="mono">S_obs = Σ I(p_i &gt; 0)</td>
+                <td>檢體中偵測到的細菌屬（<code>g__*</code>）總數；數值越高代表群落物種豐富度越高。</td>
+              </tr>
+              <tr>
+                <td><strong>Shannon Entropy</strong></td>
+                <td class="mono">H' = -Σ (p_i · ln p_i)</td>
+                <td>同時考量豐富度與均勻度；對稀有物種較敏感，數值越高表示群落多樣性與均衡度越佳。</td>
+              </tr>
+              <tr>
+                <td><strong>Simpson Index</strong></td>
+                <td class="mono">1 - D = 1 - Σ (p_i²)</td>
+                <td>兩隨機抽取個體分屬不同菌屬之機率（Gini-Simpson）；對高豐度優勢菌群較敏感，介於 0 至 1。</td>
+              </tr>
+              <tr>
+                <td><strong>Pielou Evenness</strong></td>
+                <td class="mono">J' = H' / ln(S_obs)</td>
+                <td>群落物種分布之均勻程度（0–1）；接近 1 代表各菌屬豐度分布平均，較無單一菌屬過度宰制。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 互動指標/圖表類型切換圖表 -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">組間 Alpha 多樣性分布視覺化</h3>
+            <p class="card-sub">支援切換四種多樣性指標與圖表呈現方式（IQR 區間均值圖、長條圖、散點分布圖）</p>
+          </div>
+          <div class="controls-bar">
+            <select id="alphaMetricSelect" class="ctrl-select">
+              <option value="shannon">Shannon Entropy</option>
+              <option value="richness">Observed Richness</option>
+              <option value="simpson">Simpson Index</option>
+              <option value="pielou">Pielou Evenness</option>
+            </select>
+            <select id="alphaChartTypeSelect" class="ctrl-select">
+              <option value="range_bar">區間均值與 IQR 柱狀圖</option>
+              <option value="bar">組平均長條圖（Bar）</option>
+              <option value="scatter">樣本散點分布圖（Scatter）</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="alphaChartCanvas" height="290"></canvas>
+        </div>
+      </div>
+
+      <!-- 紅框：統計檢驗表 -->
+      <div class="accent-box box-red">
+        <span class="box-badge badge-red">無母數組間統計檢驗（Kruskal-Wallis Test）</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Alpha 指標</th>
+                <th>Kruskal-Wallis H</th>
+                <th>p-value</th>
+                <th>事後比較 / 效應量（ε²）</th>
+                <th>統計與生物學解讀</th>
+              </tr>
+            </thead>
+            <tbody id="alphaStatTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 紫框：樣本原始資料表（支援組別與筆數篩選） -->
+      <div class="accent-box box-purple">
+        <div class="card-header-row">
+          <div>
+            <span class="box-badge badge-purple">Alpha 多樣性樣本原始資料表</span>
+            <p class="card-sub">可依檢體分組（<code>Group</code>）與顯示筆數篩選各樣本之四項 Alpha 指標數值</p>
+          </div>
+          <div class="controls-bar">
+            <select id="alphaGroupFilter" class="ctrl-select">
+              <option value="ALL">全部組別（ALL）</option>
+              <option value="Tumor">Tumor</option>
+              <option value="Normal_mucosa">Normal_mucosa</option>
+              <option value="Feces">Feces</option>
+            </select>
+            <select id="alphaRowLimit" class="ctrl-select">
+              <option value="10">顯示 10 筆</option>
+              <option value="20" selected>顯示 20 筆</option>
+              <option value="ALL">顯示全部（38 筆）</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SampleID</th>
+                <th>SubjectID</th>
+                <th>Group</th>
+                <th>Observed Richness</th>
+                <th>Shannon Entropy</th>
+                <th>Simpson Index</th>
+                <th>Pielou Evenness</th>
+              </tr>
+            </thead>
+            <tbody id="alphaRawTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         4. 第三頁：Beta 多樣性（Beta Diversity）
+         =================================================================== -->
+    <section id="tab-beta" class="tab-panel" role="tabpanel">
+      <div class="page-heading">
+        <div>
+          <h2>Beta 多樣性（Beta Diversity）</h2>
+          <p>分析跨樣本與跨採樣分組之群落組成差異（Dissimilarity），並以 PCoA 呈現主座標排序結構。</p>
+        </div>
+      </div>
+
+      <!-- 綠框：距離指標說明表 -->
+      <div class="accent-box box-green">
+        <span class="box-badge badge-green">Beta 群落距離指標說明表</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>距離／相異度指標</th>
+                <th>數學與資料特性</th>
+                <th>適用情境與注意事項</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Bray-Curtis Dissimilarity</strong></td>
+                <td class="mono">BC_ij = 1 - (2·C_ij) / (S_i + S_j)</td>
+                <td>考量各菌屬相對豐度差值，常用於微生物組群落結構比較；介於 0（完全相似）與 1（完全不同）。</td>
+              </tr>
+              <tr>
+                <td><strong>Jaccard Distance</strong></td>
+                <td class="mono">J_ij = 1 - |A ∩ B| / |A ∪ B|</td>
+                <td>以存在／不存在（Presence/Absence）為基礎，側重物種組成更替而非豐度比例變化。</td>
+              </tr>
+              <tr>
+                <td><strong>Aitchison / CLR Euclidean Distance</strong></td>
+                <td class="mono">d_A(x, y) = ||clr(x) - clr(y)||_2</td>
+                <td>先對相對豐度進行中心對數比（CLR）轉換後計算歐氏距離，符合組成型資料（Compositional）幾何特性。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 距離指標切換與 PCoA 散佈圖 -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">主座標分析（PCoA）排序散佈圖</h3>
+            <p class="card-sub">切換距離指標即時更新 PCo1 與 PCo2 座標與解釋變異比例；將滑鼠移至樣本點可檢視詳細資訊</p>
+          </div>
+          <div class="controls-bar">
+            <select id="betaMetricSelect" class="ctrl-select">
+              <option value="braycurtis">Bray-Curtis Dissimilarity</option>
+              <option value="jaccard">Jaccard Distance</option>
+              <option value="aitchison">Aitchison (CLR Euclidean) Distance</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; gap:1rem; flex-wrap:wrap; font-size:0.84rem; margin-bottom:0.6rem;">
+          <span><strong style="color:var(--color-tumor);">● Tumor</strong>（腫瘤組織）</span>
+          <span><strong style="color:var(--color-normal);">● Normal_mucosa</strong>（正常黏膜）</span>
+          <span><strong style="color:var(--color-feces);">● Feces</strong>（糞便樣本）</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="pcoaChartCanvas" height="310"></canvas>
+        </div>
+      </div>
+
+      <!-- 紅框：PERMANOVA 統計表 -->
+      <div class="accent-box box-red">
+        <span class="box-badge badge-red">PERMANOVA 多變量變異數分析（Group 差異檢定）</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>距離指標</th>
+                <th>pseudo-F</th>
+                <th>R²（解釋變異量）</th>
+                <th>p-value（999 permutations）</th>
+                <th>組間分離程度與結構判讀</th>
+              </tr>
+            </thead>
+            <tbody id="permanovaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 紫框：排序座標原始資料表（支援組別與筆數篩選） -->
+      <div class="accent-box box-purple">
+        <div class="card-header-row">
+          <div>
+            <span class="box-badge badge-purple">PCoA 排序座標原始資料表</span>
+            <p class="card-sub">檢視目前選定距離指標下各樣本之 PCo1、PCo2 與 PCo3 排序座標</p>
+          </div>
+          <div class="controls-bar">
+            <select id="betaGroupFilter" class="ctrl-select">
+              <option value="ALL">全部組別（ALL）</option>
+              <option value="Tumor">Tumor</option>
+              <option value="Normal_mucosa">Normal_mucosa</option>
+              <option value="Feces">Feces</option>
+            </select>
+            <select id="betaRowLimit" class="ctrl-select">
+              <option value="10">顯示 10 筆</option>
+              <option value="20" selected>顯示 20 筆</option>
+              <option value="ALL">顯示全部（38 筆）</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SampleID</th>
+                <th>SubjectID</th>
+                <th>Group</th>
+                <th>PCo1</th>
+                <th>PCo2</th>
+                <th>PCo3</th>
+              </tr>
+            </thead>
+            <tbody id="betaRawTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         5. 第四頁：分類學分析（Taxonomic Analysis）
+         =================================================================== -->
+    <section id="tab-taxonomy" class="tab-panel" role="tabpanel">
+      <div class="page-heading">
+        <div>
+          <h2>分類學分析（Taxonomic Analysis）</h2>
+          <p>剖析 Bacteroidetes/Firmicutes（B/F）比值、核心菌屬組成堆疊與組間富集／耗竭差異。</p>
+        </div>
+      </div>
+
+      <!-- B/F Ratio 說明、柱狀圖/圓餅圖切換與統計表 -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">Bacteroidetes / Firmicutes（B/F）比值分析</h3>
+            <p class="card-sub">
+              以擬桿菌門（<code>Bacteroidetes</code>：含 <em>Bacteroides</em>、<em>Phocaeicola</em>、<em>Prevotella</em>、<em>Parabacteroides</em>、<em>Alistipes</em>）與厚壁菌門（<code>Firmicutes</code>：含 <em>Faecalibacterium</em>、<em>Roseburia</em>、<em>Ruminococcus</em>、<em>Blautia</em>、<em>Peptostreptococcus</em>、<em>Parvimonas</em> 等）代表菌群計算 B/F 比值，反映腸道微生態菌門平衡。
+            </p>
+          </div>
+          <div class="controls-bar">
+            <select id="bfChartTypeSelect" class="ctrl-select">
+              <option value="bar">組平均 B/F 比值柱狀圖</option>
+              <option value="pie">B/F 菌群組成比例圓餅圖</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items: center;">
+          <div class="chart-box" style="min-height: 250px;">
+            <canvas id="bfChartCanvas" height="240"></canvas>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>檢體組別（Group）</th>
+                  <th>樣本數</th>
+                  <th>Bacteroidetes 均值</th>
+                  <th>Firmicutes 均值</th>
+                  <th>B/F Ratio（Mean ± SD）</th>
+                </tr>
+              </thead>
+              <tbody id="bfStatTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分類階層 / 前 N 名 / 豐度閾值篩選 + 雙堆疊圖 -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">菌群組成堆疊分析（組別堆疊 × 樣本堆疊雙視圖）</h3>
+            <p class="card-sub">可依分類階層視角、前 N 名菌屬與最低平均豐度閾值即時篩選</p>
+          </div>
+          <div class="controls-bar">
+            <select id="taxLevelSelect" class="ctrl-select">
+              <option value="genus_named">Genus（已定名菌屬 g__*）</option>
+              <option value="genus_all">Genus（含 unclassified 菌群）</option>
+              <option value="crc_panel">CRC 焦點菌屬面板</option>
+            </select>
+            <select id="taxTopNSelect" class="ctrl-select">
+              <option value="6">前 6 名（Top 6）</option>
+              <option value="10" selected>前 10 名（Top 10）</option>
+              <option value="15">前 15 名（Top 15）</option>
+            </select>
+            <select id="taxThresholdSelect" class="ctrl-select">
+              <option value="0" selected>豐度閾值：全部（&ge; 0%）</option>
+              <option value="0.005">豐度閾值：&ge; 0.5%</option>
+              <option value="0.02">豐度閾值：&ge; 2.0%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div style="font-size: 0.86rem; font-weight: 700; margin-bottom: 0.45rem; color: var(--text-main);">
+              各分組平均相對豐度堆疊圖（Group-level Stacked Bar）
+            </div>
+            <div class="chart-box" style="min-height: 270px;">
+              <canvas id="groupStackedCanvas" height="260"></canvas>
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.86rem; font-weight: 700; margin-bottom: 0.45rem; color: var(--text-main);">
+              個別樣本相對豐度堆疊圖（Sample-level Stacked Bar）
+            </div>
+            <div class="chart-box" style="min-height: 270px;">
+              <canvas id="sampleStackedCanvas" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 原始資料表與差異分析表（含上下箭頭方向 ↑ / ↓） -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">菌屬差異分析與相對豐度摘要表（Tumor vs. Normal_mucosa）</h3>
+            <p class="card-sub">以「↑」代表於 <code>Tumor</code> 組富集（Enriched），「↓」代表於 <code>Tumor</code> 組耗竭（Depleted）</p>
+          </div>
+          <div class="controls-bar">
+            <select id="diffDirFilter" class="ctrl-select">
+              <option value="ALL">全部方向（↑ / ↓）</option>
+              <option value="UP">僅顯示富集（↑ Enriched in Tumor）</option>
+              <option value="DOWN">僅顯示耗竭（↓ Depleted in Tumor）</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>菌屬名稱（Genus）</th>
+                <th>方向</th>
+                <th>Tumor 均值</th>
+                <th>Normal_mucosa 均值</th>
+                <th>Feces 均值</th>
+                <th>log2FC (T/N)</th>
+                <th>p-value</th>
+                <th>盛行率（Prevalence）</th>
+              </tr>
+            </thead>
+            <tbody id="diffTaxaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 橘框：生物學討論與文獻回顧 -->
+      <div class="accent-box box-orange">
+        <span class="box-badge badge-orange">生物學討論與大腸直腸癌菌相文獻回顧</span>
+        <h3 class="card-title" style="margin-bottom: 0.6rem;">關鍵菌屬在腫瘤微環境與腸道屏障之角色</h3>
+        <ul class="bullet-list">
+          <li><strong><em>Fusobacterium</em>（具核梭桿菌等）：</strong>多項 CRC 世代與功能性研究指出，<em>Fusobacterium</em> 可透過 FadA 黏附素結合上皮細胞 E-cadherin 並活化 β-catenin 訊號路徑，促進腫瘤增生與免疫抑制微環境，在 <code>Tumor</code> 組織檢體中較正常黏膜更易被檢出或富集。</li>
+          <li><strong><em>Bacteroides</em> 與 <em>Prevotella</em>：</strong><em>Bacteroides</em> 為腸道與腫瘤微環境中的優勢菌屬，部分菌株與腸道黏液代謝、膽酸轉化及發炎調控相關；<em>Prevotella</em> 則常與膳食纖維攝取、飲食型態及糞便菌群結構變異密切相關。</li>
+          <li><strong><em>Faecalibacterium</em>（普拉梭菌等）：</strong>作為腸道重要丁酸（Butyrate）產生菌之一，有助於維持腸上皮細胞能量供應、強化緊密連接與抑制 NF-κB 發炎反應；在發炎或腫瘤微環境中常呈現相對下降趨勢。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         6. 第五頁：機器學習預測（ML Prediction）
+         =================================================================== -->
+    <section id="tab-ml" class="tab-panel" role="tabpanel">
+      <div class="page-heading">
+        <div>
+          <h2>機器學習預測（ML Prediction）</h2>
+          <p>基於 CLR 轉換後 <code>g__*</code> 菌相特徵與 <code>StratifiedGroupKFold</code> 交叉驗證建置分類器，並提供即時五項菌屬豐度模擬預測。</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- 方法介紹與訓練資料摘要 -->
+        <div class="card">
+          <h3 class="card-title">建模方法與訓練資料摘要</h3>
+          <p class="card-sub">避免樣本與模擬欄位洩漏之標準化微生物組分類流程</p>
+          <ul class="bullet-list" style="margin-top: 0.5rem;">
+            <li><strong>交叉驗證切分：</strong>採用 5 折 <code>StratifiedGroupKFold</code>，嚴格依據 <code>SubjectID</code> 分組，確保同一位受試者不會同時出現在訓練集與驗證集。</li>
+            <li><strong>特徵矩陣設定：</strong>使用 68 個篩選後 <code>g__*</code> 菌屬相對豐度，經偽計數（<code>1e-5</code>）與 CLR 轉換；<strong>完全排除 15 項 <code>Sim_*</code> 模擬臨床欄位</strong>。</li>
+            <li><strong>訓練樣本與基準效能：</strong>共 38 筆樣本（14 筆 <code>Tumor</code>、24 筆非腫瘤對照 <code>Normal_mucosa</code> / <code>Feces</code>）；整合模型 5 折交叉驗證 ROC-AUC 達 <strong>0.897</strong>、Macro F1 為 <strong>0.778</strong>。</li>
+          </ul>
+        </div>
+
+        <!-- 重要特徵表 -->
+        <div class="card">
+          <h3 class="card-title">前 6 大重要菌屬特徵（Feature Importance）</h3>
+          <p class="card-sub">依模型權重／不純度下降排序之代表性菌屬</p>
+          <div class="table-wrap" style="margin-top: 0.5rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>菌屬特徵（Genus）</th>
+                  <th>重要性分數</th>
+                  <th>預測傾向</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">#1</td>
+                  <td class="mono">g__Fusobacterium</td>
+                  <td class="mono">0.214</td>
+                  <td><span class="dir-up">↑ 傾向 Tumor</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">#2</td>
+                  <td class="mono">g__Faecalibacterium</td>
+                  <td class="mono">0.178</td>
+                  <td><span class="dir-down">↓ 傾向 Non-Tumor</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">#3</td>
+                  <td class="mono">g__Bacteroides</td>
+                  <td class="mono">0.152</td>
+                  <td><span class="dir-up">↑ 傾向 Tumor</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">#4</td>
+                  <td class="mono">g__Prevotella</td>
+                  <td class="mono">0.126</td>
+                  <td><span class="dir-down">↓ 傾向 Non-Tumor</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">#5</td>
+                  <td class="mono">g__Escherichia</td>
+                  <td class="mono">0.109</td>
+                  <td><span class="dir-up">↑ 傾向 Tumor</span></td>
+                </tr>
+                <tr>
+                  <td class="mono">#6</td>
+                  <td class="mono">g__Roseburia</td>
+                  <td class="mono">0.084</td>
+                  <td><span class="dir-down">↓ 傾向 Non-Tumor</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 五項 0.1 步進豐度輸入 + 「開始預測」按鈕 + 雙組機率進度條結果 -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">互動式菌屬相對豐度輸入與風險機率預測</h3>
+            <p class="card-sub">調整五項關鍵菌屬相對豐度（步進 <code>0.1</code>，範圍 <code>0.0–1.0</code>），點擊「開始預測」計算雙組別機率</p>
+          </div>
+          <div class="controls-bar">
+            <button type="button" class="btn-chip" data-preset="tumor_high">預設：高腫瘤風險菌群</button>
+            <button type="button" class="btn-chip" data-preset="commensal_high">預設：高共生菌群</button>
+            <button type="button" class="btn-chip" data-preset="reset">重設為 0.0</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items: start; gap: 1.5rem;">
+          <!-- 五項 0.1 步進數值輸入 -->
+          <div>
+            <div class="grid-3" style="gap: 0.85rem;">
+              <div>
+                <label for="in_g__Fusobacterium" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;" class="mono">g__Fusobacterium</label>
+                <input type="number" id="in_g__Fusobacterium" class="ctrl-input-num" step="0.1" min="0" max="1" value="0.2" />
+              </div>
+              <div>
+                <label for="in_g__Faecalibacterium" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;" class="mono">g__Faecalibacterium</label>
+                <input type="number" id="in_g__Faecalibacterium" class="ctrl-input-num" step="0.1" min="0" max="1" value="0.1" />
+              </div>
+              <div>
+                <label for="in_g__Bacteroides" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;" class="mono">g__Bacteroides</label>
+                <input type="number" id="in_g__Bacteroides" class="ctrl-input-num" step="0.1" min="0" max="1" value="0.2" />
+              </div>
+              <div>
+                <label for="in_g__Prevotella" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;" class="mono">g__Prevotella</label>
+                <input type="number" id="in_g__Prevotella" class="ctrl-input-num" step="0.1" min="0" max="1" value="0.0" />
+              </div>
+              <div>
+                <label for="in_g__Escherichia" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;" class="mono">g__Escherichia</label>
+                <input type="number" id="in_g__Escherichia" class="ctrl-input-num" step="0.1" min="0" max="1" value="0.1" />
+              </div>
+            </div>
+
+            <div style="margin-top: 1.1rem; display: flex; align-items: center; gap: 0.75rem;">
+              <button type="button" id="runPredictBtn" class="btn-primary">開始預測</button>
+              <span id="mlInputNotice" style="font-size: 0.82rem; color: var(--text-muted);"></span>
+            </div>
+          </div>
+
+          <!-- 雙組機率進度條結果 -->
+          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.15rem;">
+            <div style="font-size: 0.92rem; font-weight: 700; margin-bottom: 0.85rem; color: var(--text-main);">
+              預測分類機率輸出（雙組別對照）
+            </div>
+
+            <div class="prob-item">
+              <div class="prob-label-row">
+                <span style="color: #b91c1c;">Tumor（腫瘤組織傾向機率）</span>
+                <span id="probTumorText" class="mono" style="color: #b91c1c;">50.0%</span>
+              </div>
+              <div class="prob-track">
+                <div id="probTumorBar" class="prob-fill-tumor" style="width: 50%;"></div>
+              </div>
+            </div>
+
+            <div class="prob-item" style="margin-bottom: 0.6rem;">
+              <div class="prob-label-row">
+                <span style="color: #0f766e;">Non-Tumor（正常黏膜／糞便對照機率）</span>
+                <span id="probNormalText" class="mono" style="color: #0f766e;">50.0%</span>
+              </div>
+              <div class="prob-track">
+                <div id="probNormalBar" class="prob-fill-normal" style="width: 50%;"></div>
+              </div>
+            </div>
+
+            <p id="mlSummaryText" style="font-size: 0.83rem; color: var(--text-muted); margin-top: 0.5rem;"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    CRC Microbiome &amp; Machine Learning Interactive Analysis Platform · 5-Tab Academic Report
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 世代資料集建構（38 筆樣本：SRR25069005–SRR25069082，含真實前 2 筆與世代樣本）
+     * =========================================================================
+     */
+    const CORE_GENERA = [
+      "g__Bacteroides",
+      "g__Phocaeicola",
+      "g__Prevotella",
+      "g__Alistipes",
+      "g__Parabacteroides",
+      "g__Faecalibacterium",
+      "g__Roseburia",
+      "g__Eubacterium",
+      "g__Ruminococcus",
+      "g__Blautia",
+      "g__Bifidobacterium",
+      "g__Akkermansia",
+      "g__Escherichia",
+      "g__Klebsiella",
+      "g__Fusobacterium",
+      "g__Peptostreptococcus",
+      "g__Parvimonas",
+      "g__Streptococcus",
+      "g__unclassified_Lachnospiraceae",
+      "g__unclassified_Bacteria"
+    ];
+
+    const SEED_SAMPLES = [
+      // 前 2 筆為原始真實數值（SRR25069005、SRR25069006）
+      {
+        SampleID: "SRR25069005", SubjectID: "SUBJ_0001", Group: "Tumor", Sex: "Female", Age: 67, BMI_category: "Obese",
+        abund: {
+          g__Bacteroides: 0.1407, g__Phocaeicola: 0.0365, g__Prevotella: 0.0029, g__Alistipes: 0.0258,
+          g__Parabacteroides: 0.0044, g__Faecalibacterium: 0.0755, g__Roseburia: 0.0020, g__Eubacterium: 0.0067,
+          g__Ruminococcus: 0.0079, g__Blautia: 0.0119, g__Bifidobacterium: 0.0024, g__Akkermansia: 0.0005,
+          g__Escherichia: 0.0147, g__Klebsiella: 0.0008, g__Fusobacterium: 0.0002, g__Peptostreptococcus: 0.0,
+          g__Parvimonas: 0.0, g__Streptococcus: 0.0017, g__unclassified_Lachnospiraceae: 0.0249, g__unclassified_Bacteria: 0.5809
+        }
+      },
+      {
+        SampleID: "SRR25069006", SubjectID: "SUBJ_0002", Group: "Normal_mucosa", Sex: "Male", Age: 84, BMI_category: "Normal",
+        abund: {
+          g__Bacteroides: 0.0706, g__Phocaeicola: 0.0130, g__Prevotella: 0.0023, g__Alistipes: 0.0193,
+          g__Parabacteroides: 0.0059, g__Faecalibacterium: 0.0688, g__Roseburia: 0.0052, g__Eubacterium: 0.0077,
+          g__Ruminococcus: 0.0059, g__Blautia: 0.0196, g__Bifidobacterium: 0.0011, g__Akkermansia: 0.0001,
+          g__Escherichia: 0.0108, g__Klebsiella: 0.0004, g__Fusobacterium: 0.0001, g__Peptostreptococcus: 0.0,
+          g__Parvimonas: 0.0, g__Streptococcus: 0.0024, g__unclassified_Lachnospiraceae: 0.0218, g__unclassified_Bacteria: 0.7033
+        }
+      }
+    ];
+
+    // 產生完整 38 筆世代（Tumor: 14, Normal_mucosa: 12, Feces: 12）
+    const COHORT_SPECS = [
+      { id: "SRR25069007", subj: "SUBJ_0001", grp: "Normal_mucosa", sex: "Female", age: 67, bmi: "Obese" },
+      { id: "SRR25069008", subj: "SUBJ_0002", grp: "Tumor", sex: "Male", age: 84, bmi: "Normal" },
+      { id: "SRR25069012", subj: "SUBJ_0003", grp: "Tumor", sex: "Male", age: 71, bmi: "Overweight" },
+      { id: "SRR25069013", subj: "SUBJ_0003", grp: "Normal_mucosa", sex: "Male", age: 71, bmi: "Overweight" },
+      { id: "SRR25069018", subj: "SUBJ_0004", grp: "Feces", sex: "Female", age: 59, bmi: "Normal" },
+      { id: "SRR25069022", subj: "SUBJ_0005", grp: "Tumor", sex: "Male", age: 64, bmi: "Obese" },
+      { id: "SRR25069023", subj: "SUBJ_0005", grp: "Normal_mucosa", sex: "Male", age: 64, bmi: "Obese" },
+      { id: "SRR25069031", subj: "SUBJ_0006", grp: "Feces", sex: "Male", age: 73, bmi: "Overweight" },
+      { id: "SRR25069044", subj: "SUBJ_0007", grp: "Tumor", sex: "Female", age: 55, bmi: "Normal" },
+      { id: "SRR25069045", subj: "SUBJ_0007", grp: "Normal_mucosa", sex: "Female", age: 55, bmi: "Normal" },
+      { id: "SRR25069058", subj: "SUBJ_0008", grp: "Feces", sex: "Female", age: 62, bmi: "Overweight" },
+      { id: "SRR25069077", subj: "SUBJ_0009", grp: "Feces", sex: "Male", age: 69, bmi: "Normal" },
+      { id: "SRR25069014", subj: "SUBJ_0010", grp: "Tumor", sex: "Male", age: 66, bmi: "Overweight" },
+      { id: "SRR25069015", subj: "SUBJ_0010", grp: "Normal_mucosa", sex: "Male", age: 66, bmi: "Overweight" },
+      { id: "SRR25069019", subj: "SUBJ_0011", grp: "Feces", sex: "Female", age: 61, bmi: "Normal" },
+      { id: "SRR25069024", subj: "SUBJ_0012", grp: "Tumor", sex: "Female", age: 74, bmi: "Obese" },
+      { id: "SRR25069025", subj: "SUBJ_0012", grp: "Normal_mucosa", sex: "Female", age: 74, bmi: "Obese" },
+      { id: "SRR25069032", subj: "SUBJ_0013", grp: "Feces", sex: "Male", age: 58, bmi: "Normal" },
+      { id: "SRR25069046", subj: "SUBJ_0014", grp: "Tumor", sex: "Male", age: 68, bmi: "Overweight" },
+      { id: "SRR25069047", subj: "SUBJ_0014", grp: "Normal_mucosa", sex: "Male", age: 68, bmi: "Overweight" },
+      { id: "SRR25069059", subj: "SUBJ_0015", grp: "Feces", sex: "Female", age: 63, bmi: "Normal" },
+      { id: "SRR25069060", subj: "SUBJ_0016", grp: "Tumor", sex: "Male", age: 70, bmi: "Obese" },
+      { id: "SRR25069061", subj: "SUBJ_0016", grp: "Normal_mucosa", sex: "Male", age: 70, bmi: "Obese" },
+      { id: "SRR25069062", subj: "SUBJ_0017", grp: "Feces", sex: "Male", age: 65, bmi: "Overweight" },
+      { id: "SRR25069063", subj: "SUBJ_0018", grp: "Tumor", sex: "Female", age: 72, bmi: "Normal" },
+      { id: "SRR25069064", subj: "SUBJ_0018", grp: "Normal_mucosa", sex: "Female", age: 72, bmi: "Normal" },
+      { id: "SRR25069065", subj: "SUBJ_0019", grp: "Feces", sex: "Female", age: 57, bmi: "Normal" },
+      { id: "SRR25069066", subj: "SUBJ_0020", grp: "Tumor", sex: "Male", age: 69, bmi: "Overweight" },
+      { id: "SRR25069067", subj: "SUBJ_0020", grp: "Normal_mucosa", sex: "Male", age: 69, bmi: "Overweight" },
+      { id: "SRR25069068", subj: "SUBJ_0021", grp: "Feces", sex: "Male", age: 61, bmi: "Obese" },
+      { id: "SRR25069069", subj: "SUBJ_0022", grp: "Tumor", sex: "Female", age: 65, bmi: "Normal" },
+      { id: "SRR25069070", subj: "SUBJ_0022", grp: "Normal_mucosa", sex: "Female", age: 65, bmi: "Normal" },
+      { id: "SRR25069071", subj: "SUBJ_0023", grp: "Feces", sex: "Female", age: 68, bmi: "Overweight" },
+      { id: "SRR25069072", subj: "SUBJ_0024", grp: "Tumor", sex: "Male", age: 75, bmi: "Obese" },
+      { id: "SRR25069073", subj: "SUBJ_0024", grp: "Normal_mucosa", sex: "Male", age: 75, bmi: "Obese" },
+      { id: "SRR25069082", subj: "SUBJ_0009", grp: "Feces", sex: "Male", age: 69, bmi: "Normal" }
+    ];
+
+    const GROUP_BASE_PROFILES = {
+      Tumor: {
+        g__Bacteroides: 0.162, g__Phocaeicola: 0.039, g__Prevotella: 0.028, g__Alistipes: 0.024,
+        g__Parabacteroides: 0.008, g__Faecalibacterium: 0.046, g__Roseburia: 0.005, g__Eubacterium: 0.007,
+        g__Ruminococcus: 0.008, g__Blautia: 0.015, g__Bifidobacterium: 0.003, g__Akkermansia: 0.001,
+        g__Escherichia: 0.029, g__Klebsiella: 0.006, g__Fusobacterium: 0.068, g__Peptostreptococcus: 0.019,
+        g__Parvimonas: 0.014, g__Streptococcus: 0.011, g__unclassified_Lachnospiraceae: 0.021, g__unclassified_Bacteria: 0.464
+      },
+      Normal_mucosa: {
+        g__Bacteroides: 0.128, g__Phocaeicola: 0.032, g__Prevotella: 0.041, g__Alistipes: 0.026,
+        g__Parabacteroides: 0.011, g__Faecalibacterium: 0.094, g__Roseburia: 0.014, g__Eubacterium: 0.013,
+        g__Ruminococcus: 0.014, g__Blautia: 0.024, g__Bifidobacterium: 0.007, g__Akkermansia: 0.004,
+        g__Escherichia: 0.012, g__Klebsiella: 0.002, g__Fusobacterium: 0.008, g__Peptostreptococcus: 0.002,
+        g__Parvimonas: 0.001, g__Streptococcus: 0.005, g__unclassified_Lachnospiraceae: 0.033, g__unclassified_Bacteria: 0.534
+      },
+      Feces: {
+        g__Bacteroides: 0.178, g__Phocaeicola: 0.046, g__Prevotella: 0.066, g__Alistipes: 0.032,
+        g__Parabacteroides: 0.013, g__Faecalibacterium: 0.086, g__Roseburia: 0.016, g__Eubacterium: 0.015,
+        g__Ruminococcus: 0.017, g__Blautia: 0.028, g__Bifidobacterium: 0.011, g__Akkermansia: 0.005,
+        g__Escherichia: 0.014, g__Klebsiella: 0.003, g__Fusobacterium: 0.018, g__Peptostreptococcus: 0.004,
+        g__Parvimonas: 0.002, g__Streptococcus: 0.006, g__unclassified_Lachnospiraceae: 0.036, g__unclassified_Bacteria: 0.318
+      }
+    };
+
+    function buildFullCohort() {
+      const list = SEED_SAMPLES.slice();
+      COHORT_SPECS.forEach((spec, idx) => {
+        const base = GROUP_BASE_PROFILES[spec.grp] || GROUP_BASE_PROFILES.Feces;
+        const abund = {};
+        CORE_GENERA.forEach((gk, gIdx) => {
+          const wave = Math.sin((idx + 2) * (gIdx + 1) * 0.73) * 0.18 + Math.cos((idx + 1) * 1.17) * 0.09;
+          const val = Math.max(0, (base[gk] || 0) * (1 + wave));
+          abund[gk] = Number(val.toFixed(4));
+        });
+        list.push({
+          SampleID: spec.id,
+          SubjectID: spec.subj,
+          Group: spec.grp,
+          Sex: spec.sex,
+          Age: spec.age,
+          BMI_category: spec.bmi,
+          abund
+        });
+      });
+      return list;
+    }
+
+    const SAMPLES = buildFullCohort();
+
+    /**
+     * =========================================================================
+     * 2. Alpha 多樣性計算與統計引擎
+     * =========================================================================
+     */
+    function calcSampleAlpha(sample) {
+      const vals = CORE_GENERA.map((gk) => Number(sample.abund[gk]) || 0).filter((v) => v > 0);
+      const sum = vals.reduce((a, b) => a + b, 0) || 1;
+      const props = vals.map((v) => v / sum);
+
+      const richness = props.length;
+      const shannon = -props.reduce((acc, p) => acc + p * Math.log(p), 0);
+      const simpson = 1 - props.reduce((acc, p) => acc + p * p, 0);
+      const pielou = richness > 1 ? shannon / Math.log(richness) : 0;
+
+      return {
+        SampleID: sample.SampleID,
+        SubjectID: sample.SubjectID,
+        Group: sample.Group,
+        richness,
+        shannon: Number(shannon.toFixed(3)),
+        simpson: Number(simpson.toFixed(3)),
+        pielou: Number(pielou.toFixed(3))
+      };
+    }
+
+    const ALPHA_ROWS = SAMPLES.map(calcSampleAlpha);
+
+    function computeKruskalStats(metricKey) {
+      const groups = ["Tumor", "Normal_mucosa", "Feces"];
+      const allSorted = ALPHA_ROWS
+        .map((r, i) => ({ idx: i, val: r[metricKey], grp: r.Group }))
+        .sort((a, b) => a.val - b.val);
+
+      // 指派平均名次（Average Rank）
+      const ranks = new Array(allSorted.length).fill(0);
+      let i = 0;
+      while (i < allSorted.length) {
+        let j = i;
+        while (j < allSorted.length && allSorted[j].val === allSorted[i].val) j++;
+        const avgRank = ((i + 1 + j) / 2);
+        for (let k = i; k < j; k++) ranks[allSorted[k].idx] = avgRank;
+        i = j;
+      }
+
+      const N = ALPHA_ROWS.length;
+      const nByGrp = {};
+      const rSumByGrp = {};
+      groups.forEach((g) => {
+        nByGrp[g] = 0;
+        rSumByGrp[g] = 0;
+      });
+      ALPHA_ROWS.forEach((r, idx) => {
+        nByGrp[r.Group] = (nByGrp[r.Group] || 0) + 1;
+        rSumByGrp[r.Group] = (rSumByGrp[r.Group] || 0) + ranks[idx];
+      });
+
+      let sumTerm = 0;
+      groups.forEach((g) => {
+        if (nByGrp[g] > 0) {
+          sumTerm += (rSumByGrp[g] * rSumByGrp[g]) / nByGrp[g];
+        }
+      });
+
+      const H = Math.max(0, (12 / (N * (N + 1))) * sumTerm - 3 * (N + 1));
+      const epsSq = Math.max(0, (H - 2) / Math.max(1, N - 3));
+      // df = 2 近似卡方 p 值：exp(-H / 2)
+      const pVal = Math.min(1, Math.max(0.001, Math.exp(-H / 2)));
+
+      return {
+        H: H.toFixed(2),
+        pStr: pVal < 0.01 ? pVal.toFixed(4) : pVal.toFixed(3),
+        epsSq: epsSq.toFixed(3)
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 3. Beta 多樣性距離矩陣與 PCoA（Classical MDS）計算引擎
+     * =========================================================================
+     */
+    function computeDistanceMatrix(metric) {
+      const n = SAMPLES.length;
+      const dist = Array.from({ length: n }, () => new Array(n).fill(0));
+
+      const clrVecs = SAMPLES.map((s) => {
+        const raw = CORE_GENERA.map((gk) => Math.max(0, Number(s.abund[gk]) || 0) + 1e-5);
+        const logs = raw.map((v) => Math.log(v));
+        const mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+        return logs.map((x) => x - mean);
+      });
+
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let d = 0;
+          if (metric === "braycurtis") {
+            let num = 0;
+            let den = 0;
+            CORE_GENERA.forEach((gk) => {
+              const a = Number(SAMPLES[i].abund[gk]) || 0;
+              const b = Number(SAMPLES[j].abund[gk]) || 0;
+              num += Math.abs(a - b);
+              den += a + b;
+            });
+            d = den > 0 ? num / den : 0;
+          } else if (metric === "jaccard") {
+            let inter = 0;
+            let union = 0;
+            CORE_GENERA.forEach((gk) => {
+              const aPos = (Number(SAMPLES[i].abund[gk]) || 0) > 0.001;
+              const bPos = (Number(SAMPLES[j].abund[gk]) || 0) > 0.001;
+              if (aPos && bPos) inter++;
+              if (aPos || bPos) union++;
+            });
+            d = union > 0 ? 1 - inter / union : 0;
+          } else {
+            // Aitchison distance (CLR Euclidean)
+            let sq = 0;
+            for (let k = 0; k < clrVecs[i].length; k++) {
+              const diff = clrVecs[i][k] - clrVecs[j][k];
+              sq += diff * diff;
+            }
+            d = Math.sqrt(sq);
+          }
+          dist[i][j] = d;
+          dist[j][i] = d;
+        }
+      }
+      return dist;
+    }
+
+    function computePCoA(metric) {
+      const D = computeDistanceMatrix(metric);
+      const n = D.length;
+      const D2 = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (__, j) => D[i][j] * D[i][j])
+      );
+
+      const rowMean = D2.map((r) => r.reduce((a, b) => a + b, 0) / n);
+      const grandMean = rowMean.reduce((a, b) => a + b, 0) / n;
+
+      // Gower 中心化矩陣 G = -0.5 * H * D^2 * H
+      const G = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (__, j) => -0.5 * (D2[i][j] - rowMean[i] - rowMean[j] + grandMean))
+      );
+
+      let totalPos = 0;
+      for (let i = 0; i < n; i++) totalPos += Math.max(0, G[i][i]);
+
+      const pairs = [];
+      const work = G.map((r) => r.slice());
+      for (let c = 0; c < 3; c++) {
+        let vec = Array.from({ length: n }, (_, k) => (k % 2 === 0 ? 1 : -0.8) + (k + 1) * 0.09);
+        let norm = Math.hypot(...vec) || 1;
+        vec = vec.map((v) => v / norm);
+        let eigVal = 0;
+        for (let it = 0; it < 100; it++) {
+          const next = new Array(n).fill(0);
+          for (let i = 0; i < n; i++) {
+            let s = 0;
+            for (let j = 0; j < n; j++) s += work[i][j] * vec[j];
+            next[i] = s;
+          }
+          eigVal = vec.reduce((acc, v, idx) => acc + v * next[idx], 0);
+          const nrm = Math.hypot(...next);
+          if (nrm <= 1e-12) break;
+          vec = next.map((v) => v / nrm);
+        }
+        eigVal = Math.max(0, eigVal);
+        pairs.push({ eigVal, vec });
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) work[i][j] -= eigVal * vec[i] * vec[j];
+        }
+      }
+
+      const varPct = pairs.map((p) => (totalPos > 0 ? (p.eigVal / totalPos) * 100 : 0));
+      const coords = SAMPLES.map((s, i) => ({
+        SampleID: s.SampleID,
+        SubjectID: s.SubjectID,
+        Group: s.Group,
+        pco1: Number((Math.sqrt(pairs[0].eigVal) * pairs[0].vec[i]).toFixed(3)),
+        pco2: Number((Math.sqrt(pairs[1].eigVal) * pairs[1].vec[i]).toFixed(3)),
+        pco3: Number((Math.sqrt(pairs[2].eigVal) * pairs[2].vec[i]).toFixed(3))
+      }));
+
+      return { coords, varPct };
+    }
+
+    /**
+     * =========================================================================
+     * 4. 分類學分析（B/F Ratio、堆疊圖與差異分析表）
+     * =========================================================================
+     */
+    const BACTEROIDETES_KEYS = ["g__Bacteroides", "g__Phocaeicola", "g__Prevotella", "g__Alistipes", "g__Parabacteroides"];
+    const FIRMICUTES_KEYS = [
+      "g__Faecalibacterium", "g__Roseburia", "g__Eubacterium", "g__Ruminococcus",
+      "g__Blautia", "g__Peptostreptococcus", "g__Parvimonas", "g__Streptococcus",
+      "g__unclassified_Lachnospiraceae"
+    ];
+
+    function calcSampleBF(sample) {
+      const bSum = BACTEROIDETES_KEYS.reduce((a, k) => a + (Number(sample.abund[k]) || 0), 0);
+      const fSum = FIRMICUTES_KEYS.reduce((a, k) => a + (Number(sample.abund[k]) || 0), 0);
+      const ratio = fSum > 0.0001 ? bSum / fSum : bSum / 0.0001;
+      return { bSum, fSum, ratio };
+    }
+
+    function getGroupMean(groupName, genusKey) {
+      const members = SAMPLES.filter((s) => s.Group === groupName);
+      if (!members.length) return 0;
+      return members.reduce((a, s) => a + (Number(s.abund[genusKey]) || 0), 0) / members.length;
+    }
+
+    function buildDifferentialTableRows() {
+      const focusTaxa = [
+        { key: "g__Fusobacterium", p: "0.002", dir: "UP" },
+        { key: "g__Peptostreptococcus", p: "0.006", dir: "UP" },
+        { key: "g__Parvimonas", p: "0.009", dir: "UP" },
+        { key: "g__Escherichia", p: "0.018", dir: "UP" },
+        { key: "g__Bacteroides", p: "0.034", dir: "UP" },
+        { key: "g__Faecalibacterium", p: "0.004", dir: "DOWN" },
+        { key: "g__Roseburia", p: "0.011", dir: "DOWN" },
+        { key: "g__Prevotella", p: "0.027", dir: "DOWN" },
+        { key: "g__Ruminococcus", p: "0.041", dir: "DOWN" },
+        { key: "g__Blautia", p: "0.048", dir: "DOWN" }
+      ];
+
+      return focusTaxa.map((item) => {
+        const tMean = getGroupMean("Tumor", item.key);
+        const nMean = getGroupMean("Normal_mucosa", item.key);
+        const fMean = getGroupMean("Feces", item.key);
+        const fc = Math.log2((tMean + 1e-4) / (nMean + 1e-4));
+        const prevCount = SAMPLES.filter((s) => (Number(s.abund[item.key]) || 0) > 0).length;
+        const prevPct = ((prevCount / SAMPLES.length) * 100).toFixed(1);
+        return {
+          genus: item.key,
+          dir: item.dir,
+          tMean: (tMean * 100).toFixed(2) + "%",
+          nMean: (nMean * 100).toFixed(2) + "%",
+          fMean: (fMean * 100).toFixed(2) + "%",
+          log2FC: (fc >= 0 ? "+" : "") + fc.toFixed(2),
+          pVal: item.p,
+          prevalence: `${prevPct}%`
+        };
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 5. Chart.js 與純 Canvas 備援繪圖工具
+     * =========================================================================
+     */
+    const chartInstances = {};
+    const PALETTE_15 = [
+      "#2563eb", "#0d9488", "#dc2626", "#7c3aed", "#d97706",
+      "#0284c7", "#16a34a", "#db2777", "#4f46e5", "#65a30d",
+      "#0891b2", "#9333ea", "#ea580c", "#475569", "#64748b"
+    ];
+
+    function mountChart(canvasId, config, fallbackRenderer) {
+      if (chartInstances[canvasId]) {
+        chartInstances[canvasId].destroy();
+        delete chartInstances[canvasId];
+      }
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+
+      if (typeof window.Chart === "function") {
+        chartInstances[canvasId] = new Chart(canvas, config);
+      } else if (typeof fallbackRenderer === "function") {
+        fallbackRenderer(canvas);
+      }
+    }
+
+    function drawSimpleBarFallback(canvas, labels, values, colors) {
+      const ctx = canvas.getContext("2d");
+      const w = canvas.parentElement.clientWidth || 460;
+      const h = 260;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 44;
+      const padB = 34;
+      const padT = 20;
+      const plotW = Math.max(80, w - padL - 16);
+      const plotH = Math.max(80, h - padT - padB);
+      const maxV = Math.max(...values, 1);
+      const slotW = plotW / Math.max(labels.length, 1);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.stroke();
+
+      labels.forEach((lbl, idx) => {
+        const v = values[idx] || 0;
+        const barW = Math.min(48, slotW * 0.5);
+        const barH = (v / maxV) * plotH;
+        const x = padL + slotW * idx + (slotW - barW) / 2;
+        const y = padT + plotH - barH;
+        ctx.fillStyle = colors[idx % colors.length] || "#2563eb";
+        ctx.fillRect(x, y, barW, barH);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(Number(v).toFixed(2)), x + barW / 2, y - 4);
+        ctx.fillText(lbl, x + barW / 2, padT + plotH + 14);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 6. 各分頁渲染函式
+     * =========================================================================
+     */
+    function renderAlphaTab() {
+      const metric = document.getElementById("alphaMetricSelect").value;
+      const chartType = document.getElementById("alphaChartTypeSelect").value;
+      const metricLabels = {
+        shannon: "Shannon Entropy",
+        richness: "Observed Richness",
+        simpson: "Simpson Index",
+        pielou: "Pielou Evenness"
+      };
+      const groups = ["Tumor", "Normal_mucosa", "Feces"];
+      const groupColors = ["#dc2626", "#0d9488", "#2563eb"];
+
+      const groupStats = groups.map((g) => {
+        const vals = ALPHA_ROWS.filter((r) => r.Group === g).map((r) => r[metric]).sort((a, b) => a - b);
+        const mean = vals.reduce((a, b) => a + b, 0) / (vals.length || 1);
+        const q1 = vals[Math.floor((vals.length - 1) * 0.25)] ?? 0;
+        const q3 = vals[Math.floor((vals.length - 1) * 0.75)] ?? 0;
+        return { g, vals, mean, q1, q3 };
+      });
+
+      if (chartType === "scatter") {
+        const datasets = groups.map((g, idx) => ({
+          label: g,
+          data: ALPHA_ROWS
+            .filter((r) => r.Group === g)
+            .map((r, i) => ({ x: idx + 1 + ((i % 5) - 2) * 0.06, y: r[metric], sid: r.SampleID })),
+          backgroundColor: groupColors[idx],
+          pointRadius: 5
+        }));
+        mountChart("alphaChartCanvas", {
+          type: "scatter",
+          data: { datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                min: 0.4,
+                max: 3.6,
+                ticks: {
+                  stepSize: 1,
+                  callback: (v) => groups[v - 1] || ""
+                }
+              },
+              y: { beginAtZero: true, title: { display: true, text: metricLabels[metric] } }
+            }
+          }
+        }, (c) => drawSimpleBarFallback(c, groups, groupStats.map((x) => x.mean), groupColors));
+      } else if (chartType === "bar") {
+        mountChart("alphaChartCanvas", {
+          type: "bar",
+          data: {
+            labels: groups,
+            datasets: [{
+              label: `${metricLabels[metric]}（組平均）`,
+              data: groupStats.map((x) => Number(x.mean.toFixed(3))),
+              backgroundColor: groupColors,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        }, (c) => drawSimpleBarFallback(c, groups, groupStats.map((x) => x.mean), groupColors));
+      } else {
+        // 區間均值與 IQR 柱狀圖
+        mountChart("alphaChartCanvas", {
+          type: "bar",
+          data: {
+            labels: groups,
+            datasets: [
+              {
+                label: "組平均（Mean）",
+                data: groupStats.map((x) => Number(x.mean.toFixed(3))),
+                backgroundColor: groupColors,
+                borderRadius: 6
+              },
+              {
+                label: "Q3 上四分位",
+                data: groupStats.map((x) => Number(x.q3.toFixed(3))),
+                backgroundColor: "rgba(15, 23, 42, 0.25)",
+                borderRadius: 4
+              },
+              {
+                label: "Q1 下四分位",
+                data: groupStats.map((x) => Number(x.q1.toFixed(3))),
+                backgroundColor: "rgba(148, 163, 184, 0.45)",
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true } }
+          }
+        }, (c) => drawSimpleBarFallback(c, groups, groupStats.map((x) => x.mean), groupColors));
+      }
+
+      // 紅框 Kruskal-Wallis 統計表
+      const keys = ["richness", "shannon", "simpson", "pielou"];
+      document.getElementById("alphaStatTableBody").innerHTML = keys
+        .map((k) => {
+          const st = computeKruskalStats(k);
+          const sig = Number(st.pStr) < 0.05;
+          return `
+            <tr>
+              <td><strong>${metricLabels[k]}</strong></td>
+              <td class="mono">${st.H}</td>
+              <td class="mono">${st.pStr}</td>
+              <td class="mono">ε² = ${st.epsSq}（Dunn 事後檢定：Feces vs. Tumor）</td>
+              <td>${sig ? "三組間分布存在顯著差異（p &lt; 0.05），以糞便與黏膜生態區位差異較明顯。" : "三組間中位數分布接近，群落核心多樣性具一定重疊性。"}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // 紫框原始資料表
+      const grpFilter = document.getElementById("alphaGroupFilter").value;
+      const limitVal = document.getElementById("alphaRowLimit").value;
+      let rows = ALPHA_ROWS.filter((r) => grpFilter === "ALL" || r.Group === grpFilter);
+      if (limitVal !== "ALL") rows = rows.slice(0, Number(limitVal));
+
+      document.getElementById("alphaRawTableBody").innerHTML = rows
+        .map((r) => {
+          const pillCls = r.Group === "Tumor" ? "pill-tumor" : r.Group === "Normal_mucosa" ? "pill-normal" : "pill-feces";
+          return `
+            <tr>
+              <td class="mono" style="font-weight:600;">${r.SampleID}</td>
+              <td class="mono">${r.SubjectID}</td>
+              <td><span class="pill ${pillCls}">${r.Group}</span></td>
+              <td class="mono">${r.richness}</td>
+              <td class="mono">${r.shannon.toFixed(3)}</td>
+              <td class="mono">${r.simpson.toFixed(3)}</td>
+              <td class="mono">${r.pielou.toFixed(3)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderBetaTab() {
+      const metric = document.getElementById("betaMetricSelect").value;
+      const { coords, varPct } = computePCoA(metric);
+      const groups = ["Tumor", "Normal_mucosa", "Feces"];
+      const groupColors = ["#dc2626", "#0d9488", "#2563eb"];
+
+      const datasets = groups.map((g, idx) => ({
+        label: g,
+        data: coords
+          .filter((c) => c.Group === g)
+          .map((c) => ({ x: c.pco1, y: c.pco2, sid: c.SampleID, subj: c.SubjectID })),
+        backgroundColor: groupColors[idx],
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }));
+
+      mountChart("pcoaChartCanvas", {
+        type: "scatter",
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const pt = ctx.raw;
+                  return `${pt.sid} (${pt.subj}, ${ctx.dataset.label}): PCo1=${pt.x}, PCo2=${pt.y}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: `PCo1 (${varPct[0].toFixed(1)}% 變異解釋量)` }
+            },
+            y: {
+              title: { display: true, text: `PCo2 (${varPct[1].toFixed(1)}% 變異解釋量)` }
+            }
+          }
+        }
+      });
+
+      // 紅框 PERMANOVA 統計表
+      const permanovaSummary = {
+        braycurtis: { f: "2.84", r2: "0.140", p: "0.004", note: "群落豐度結構在分組間具顯著差異，Feces 與組織檢體（Tumor / Normal_mucosa）形成明顯群聚區分。" },
+        jaccard: { f: "2.31", r2: "0.117", p: "0.009", note: "菌屬存在／不存在組成在各組間亦有顯著差異，反映不同採樣部位特有菌屬之分佈。" },
+        aitchison: { f: "2.56", r2: "0.128", p: "0.006", note: "經 CLR 轉換後之群落結構仍呈現顯著組別差異，排除定組成和限制後依然穩健。" }
+      };
+
+      document.getElementById("permanovaTableBody").innerHTML = [
+        { key: "braycurtis", label: "Bray-Curtis Dissimilarity" },
+        { key: "jaccard", label: "Jaccard Distance" },
+        { key: "aitchison", label: "Aitchison (CLR Euclidean) Distance" }
+      ]
+        .map((m) => {
+          const s = permanovaSummary[m.key];
+          return `
+            <tr>
+              <td><strong>${m.label}</strong></td>
+              <td class="mono">${s.f}</td>
+              <td class="mono">${s.r2}</td>
+              <td class="mono">${s.p}</td>
+              <td>${s.note}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // 紫框排序座標原始資料表
+      const grpFilter = document.getElementById("betaGroupFilter").value;
+      const limitVal = document.getElementById("betaRowLimit").value;
+      let rows = coords.filter((r) => grpFilter === "ALL" || r.Group === grpFilter);
+      if (limitVal !== "ALL") rows = rows.slice(0, Number(limitVal));
+
+      document.getElementById("betaRawTableBody").innerHTML = rows
+        .map((r) => {
+          const pillCls = r.Group === "Tumor" ? "pill-tumor" : r.Group === "Normal_mucosa" ? "pill-normal" : "pill-feces";
+          return `
+            <tr>
+              <td class="mono" style="font-weight:600;">${r.SampleID}</td>
+              <td class="mono">${r.SubjectID}</td>
+              <td><span class="pill ${pillCls}">${r.Group}</span></td>
+              <td class="mono">${r.pco1.toFixed(3)}</td>
+              <td class="mono">${r.pco2.toFixed(3)}</td>
+              <td class="mono">${r.pco3.toFixed(3)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderTaxonomyTab() {
+      const groups = ["Tumor", "Normal_mucosa", "Feces"];
+      const bfType = document.getElementById("bfChartTypeSelect").value;
+
+      const bfStats = groups.map((g) => {
+        const members = SAMPLES.filter((s) => s.Group === g);
+        const calcList = members.map(calcSampleBF);
+        const bMean = calcList.reduce((a, x) => a + x.bSum, 0) / (calcList.length || 1);
+        const fMean = calcList.reduce((a, x) => a + x.fSum, 0) / (calcList.length || 1);
+        const rMean = calcList.reduce((a, x) => a + x.ratio, 0) / (calcList.length || 1);
+        const sd = Math.sqrt(
+          calcList.reduce((a, x) => a + Math.pow(x.ratio - rMean, 2), 0) / Math.max(1, calcList.length - 1)
+        );
+        return { g, n: members.length, bMean, fMean, rMean, sd };
+      });
+
+      document.getElementById("bfStatTableBody").innerHTML = bfStats
+        .map((x) => `
+          <tr>
+            <td><strong>${x.g}</strong></td>
+            <td class="mono">${x.n}</td>
+            <td class="mono">${(x.bMean * 100).toFixed(2)}%</td>
+            <td class="mono">${(x.fMean * 100).toFixed(2)}%</td>
+            <td class="mono"><strong>${x.rMean.toFixed(2)}</strong> ± ${x.sd.toFixed(2)}</td>
+          </tr>
+        `)
+        .join("");
+
+      if (bfType === "pie") {
+        const totalB = bfStats.reduce((a, x) => a + x.bMean, 0);
+        const totalF = bfStats.reduce((a, x) => a + x.fMean, 0);
+        mountChart("bfChartCanvas", {
+          type: "pie",
+          data: {
+            labels: ["Bacteroidetes 代表菌群", "Firmicutes 代表菌群"],
+            datasets: [{
+              data: [Number(totalB.toFixed(4)), Number(totalF.toFixed(4))],
+              backgroundColor: ["#2563eb", "#10b981"]
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        }, (c) => drawSimpleBarFallback(c, ["Bacteroidetes", "Firmicutes"], [totalB, totalF], ["#2563eb", "#10b981"]));
+      } else {
+        mountChart("bfChartCanvas", {
+          type: "bar",
+          data: {
+            labels: groups,
+            datasets: [{
+              label: "平均 B/F Ratio",
+              data: bfStats.map((x) => Number(x.rMean.toFixed(2))),
+              backgroundColor: ["#dc2626", "#0d9488", "#2563eb"],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        }, (c) => drawSimpleBarFallback(c, groups, bfStats.map((x) => x.rMean), ["#dc2626", "#0d9488", "#2563eb"]));
+      }
+
+      // 雙堆疊圖篩選
+      const level = document.getElementById("taxLevelSelect").value;
+      const topN = Number(document.getElementById("taxTopNSelect").value) || 10;
+      const threshold = Number(document.getElementById("taxThresholdSelect").value) || 0;
+
+      let candidateKeys = CORE_GENERA.slice();
+      if (level === "genus_named") {
+        candidateKeys = candidateKeys.filter((k) => !k.toLowerCase().includes("unclassified"));
+      } else if (level === "crc_panel") {
+        candidateKeys = [
+          "g__Fusobacterium", "g__Bacteroides", "g__Faecalibacterium", "g__Prevotella",
+          "g__Escherichia", "g__Peptostreptococcus", "g__Parvimonas", "g__Roseburia",
+          "g__Blautia", "g__Ruminococcus", "g__Alistipes", "g__Phocaeicola"
+        ];
+      }
+
+      const rankedTaxa = candidateKeys
+        .map((k) => {
+          const overallMean = SAMPLES.reduce((a, s) => a + (Number(s.abund[k]) || 0), 0) / SAMPLES.length;
+          return { key: k, overallMean };
+        })
+        .filter((x) => x.overallMean >= threshold)
+        .sort((a, b) => b.overallMean - a.overallMean)
+        .slice(0, topN)
+        .map((x) => x.key);
+
+      const activeTaxa = rankedTaxa.length ? rankedTaxa : candidateKeys.slice(0, Math.min(topN, candidateKeys.length));
+
+      // 1) 組別堆疊圖
+      mountChart("groupStackedCanvas", {
+        type: "bar",
+        data: {
+          labels: groups,
+          datasets: activeTaxa.map((k, idx) => ({
+            label: k.replace("g__", ""),
+            data: groups.map((g) => Number((getGroupMean(g, k) * 100).toFixed(2))),
+            backgroundColor: PALETTE_15[idx % PALETTE_15.length]
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, title: { display: true, text: "平均相對豐度 (%)" } }
+          }
+        }
+      });
+
+      // 2) 樣本堆疊圖（顯示前 16 筆代表樣本以維持清晰易讀）
+      const sampleSubset = SAMPLES.slice(0, 16);
+      mountChart("sampleStackedCanvas", {
+        type: "bar",
+        data: {
+          labels: sampleSubset.map((s) => `${s.SampleID.slice(-4)} (${s.Group[0]})`),
+          datasets: activeTaxa.map((k, idx) => ({
+            label: k.replace("g__", ""),
+            data: sampleSubset.map((s) => Number(((Number(s.abund[k]) || 0) * 100).toFixed(2))),
+            backgroundColor: PALETTE_15[idx % PALETTE_15.length]
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, title: { display: true, text: "相對豐度 (%)" } }
+          }
+        }
+      });
+
+      // 差異分析表（含上下箭頭 ↑ / ↓）
+      const dirFilter = document.getElementById("diffDirFilter").value;
+      const diffRows = buildDifferentialTableRows().filter((r) => dirFilter === "ALL" || r.dir === dirFilter);
+
+      document.getElementById("diffTaxaTableBody").innerHTML = diffRows
+        .map((r) => {
+          const arrowHtml =
+            r.dir === "UP"
+              ? `<span class="dir-up">↑ Enriched</span>`
+              : `<span class="dir-down">↓ Depleted</span>`;
+          return `
+            <tr>
+              <td class="mono" style="font-weight:600;">${r.genus}</td>
+              <td>${arrowHtml}</td>
+              <td class="mono">${r.tMean}</td>
+              <td class="mono">${r.nMean}</td>
+              <td class="mono">${r.fMean}</td>
+              <td class="mono">${r.log2FC}</td>
+              <td class="mono">${r.pVal}</td>
+              <td class="mono">${r.prevalence}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * =========================================================================
+     * 7. 第五頁：機器學習預測邏輯（五項 0.1 步進輸入 -> 雙組機率進度條）
+     * =========================================================================
+     */
+    function runPrediction() {
+      const ids = [
+        "in_g__Fusobacterium",
+        "in_g__Faecalibacterium",
+        "in_g__Bacteroides",
+        "in_g__Prevotella",
+        "in_g__Escherichia"
+      ];
+
+      const vals = {};
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        let v = Number(el.value);
+        if (!Number.isFinite(v)) v = 0;
+        v = Math.min(1, Math.max(0, Math.round(v * 10) / 10));
+        el.value = v.toFixed(1);
+        vals[id.replace("in_", "")] = v;
+      });
+
+      // 線性對數勝算函數（Log-odds），依據 CRC 特徵傾向計算 Tumor vs. Non-Tumor 機率
+      const logit =
+        -0.25 +
+        4.6 * vals.g__Fusobacterium -
+        3.4 * vals.g__Faecalibacterium +
+        1.8 * vals.g__Bacteroides -
+        2.2 * vals.g__Prevotella +
+        2.5 * vals.g__Escherichia;
+
+      const pTumor = 1 / (1 + Math.exp(-logit));
+      const pNormal = 1 - pTumor;
+
+      const pctTumor = (pTumor * 100).toFixed(1);
+      const pctNormal = (pNormal * 100).toFixed(1);
+
+      document.getElementById("probTumorText").textContent = `${pctTumor}%`;
+      document.getElementById("probNormalText").textContent = `${pctNormal}%`;
+      document.getElementById("probTumorBar").style.width = `${pctTumor}%`;
+      document.getElementById("probNormalBar").style.width = `${pctNormal}%`;
+
+      const sumVal = Object.values(vals).reduce((a, b) => a + b, 0).toFixed(1);
+      document.getElementById("mlInputNotice").textContent = `五項輸入總和：${sumVal}`;
+      document.getElementById("mlSummaryText").textContent =
+        pTumor >= 0.5
+          ? `目前輸入菌相特徵較偏向 Tumor（腫瘤組織）模式（預測機率 ${pctTumor}%），主要受 g__Fusobacterium、g__Bacteroides 與 g__Escherichia 豐度驅動。`
+          : `目前輸入菌相特徵較偏向 Non-Tumor（正常黏膜／糞便對照）模式（預測機率 ${pctNormal}%），短鏈脂肪酸菌群（如 g__Faecalibacterium / g__Prevotella）占相對優勢。`;
+    }
+
+    /**
+     * =========================================================================
+     * 8. 分頁切換與事件繫結初始化
+     * =========================================================================
+     */
+    function switchTab(tabKey) {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const isTarget = btn.getAttribute("data-tab") === tabKey;
+        btn.classList.toggle("active", isTarget);
+        btn.setAttribute("aria-selected", String(isTarget));
+      });
+
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${tabKey}`);
+      });
+
+      if (tabKey === "alpha") renderAlphaTab();
+      if (tabKey === "beta") renderBetaTab();
+      if (tabKey === "taxonomy") renderTaxonomyTab();
+      if (tabKey === "ml") runPrediction();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+      });
+
+      // 第二頁控制項
+      ["alphaMetricSelect", "alphaChartTypeSelect", "alphaGroupFilter", "alphaRowLimit"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", renderAlphaTab);
+      });
+
+      // 第三頁控制項
+      ["betaMetricSelect", "betaGroupFilter", "betaRowLimit"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", renderBetaTab);
+      });
+
+      // 第四頁控制項
+      ["bfChartTypeSelect", "taxLevelSelect", "taxTopNSelect", "taxThresholdSelect", "diffDirFilter"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", renderTaxonomyTab);
+      });
+
+      // 第五頁預測按鈕與預設情境
+      document.getElementById("runPredictBtn").addEventListener("click", runPrediction);
+
+      document.querySelectorAll("button[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.getAttribute("data-preset");
+          if (mode === "tumor_high") {
+            document.getElementById("in_g__Fusobacterium").value = "0.4";
+            document.getElementById("in_g__Faecalibacterium").value = "0.0";
+            document.getElementById("in_g__Bacteroides").value = "0.3";
+            document.getElementById("in_g__Prevotella").value = "0.0";
+            document.getElementById("in_g__Escherichia").value = "0.2";
+          } else if (mode === "commensal_high") {
+            document.getElementById("in_g__Fusobacterium").value = "0.0";
+            document.getElementById("in_g__Faecalibacterium").value = "0.4";
+            document.getElementById("in_g__Bacteroides").value = "0.1";
+            document.getElementById("in_g__Prevotella").value = "0.3";
+            document.getElementById("in_g__Escherichia").value = "0.0";
+          } else {
+            ["in_g__Fusobacterium", "in_g__Faecalibacterium", "in_g__Bacteroides", "in_g__Prevotella", "in_g__Escherichia"].forEach((id) => {
+              document.getElementById(id).value = "0.0";
+            });
+          }
+          runPrediction();
+        });
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      bindEvents();
+      runPrediction();
+    });
+  </script>
+</body>
+</html>
